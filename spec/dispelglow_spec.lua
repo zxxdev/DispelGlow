@@ -15,16 +15,33 @@ local SPELL_NAMES = {
 
 --- A fresh fake game with the addon loaded and logged in.
 --- `spells` and `petSpells` are lists of spell names; `buffs` are the
---- target's buffs as { name, debuffType }.
+--- target's buffs as { name, debuffType }. `offHand` is what the off hand
+--- holds: nil (nothing), "shield", "weapon" or "uncached" (an item whose
+--- data the game has not loaded yet).
+local OFF_HAND_TYPES = { shield = "INVTYPE_SHIELD", weapon = "INVTYPE_WEAPON" }
+
 local function setupGame(options)
     local game = { shown = {}, hooks = {}, events = {}, printed = {}, lookups = 0 }
     local spells = options.spells or {}
     game.petSpells = options.petSpells or {}
+    game.offHand = options.offHand
     local buffs = options.buffs or {}
 
     _G.BOOKTYPE_SPELL = "spell"
     _G.BOOKTYPE_PET = "pet"
     _G.MAX_TARGET_BUFFS = 32
+    _G.INVSLOT_OFFHAND = 17
+    _G.GetInventoryItemLink = function(unit, slot)
+        assert(unit == "player" and slot == 17)
+        return game.offHand and ("item:" .. game.offHand) or nil
+    end
+    _G.GetItemInfo = function(link)
+        local equipLoc = OFF_HAND_TYPES[link:match("^item:(.*)$")]
+        if not equipLoc then
+            return nil -- not in the game's item cache yet
+        end
+        return "Item", link, 3, 80, 80, "Armor", "Shields", 1, equipLoc
+    end
     _G.SlashCmdList = {}
     _G.GetSpellBookItemName = nil
     _G.print = function(text)
@@ -173,9 +190,55 @@ describe("which characters can remove Magic", function()
         assert.same({ PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true }, game.events)
     end)
 
-    it("a warrior with Shield Slam can", function()
-        local game = setupGame({ class = "WARRIOR", spells = { "Heroic Strike", "Shield Slam" }, buffs = magicBuffs })
+    it("a warrior with Shield Slam and a shield can", function()
+        local game = setupGame({
+            class = "WARRIOR",
+            spells = { "Heroic Strike", "Shield Slam" },
+            offHand = "shield",
+            buffs = magicBuffs,
+        })
         assert.equal("Shield Slam", game.ns.spell)
+        assert.same({ [1] = true, [2] = true }, game.shown)
+        assert.is_true(game.events.PLAYER_EQUIPMENT_CHANGED)
+    end)
+
+    it("a warrior with Shield Slam but no shield waits for one", function()
+        for _, offHand in ipairs({ "weapon", false }) do
+            local game = setupGame({
+                class = "WARRIOR",
+                spells = { "Shield Slam" },
+                offHand = offHand or nil,
+                buffs = magicBuffs,
+            })
+            assert.equal("Shield Slam", game.ns.spell)
+            assert.same({}, game.shown)
+            _G.SlashCmdList.DISPELGLOW()
+            assert.matches("until a shield is equipped", game.printed[1], 1, true)
+        end
+    end)
+
+    it("follows a shield put on or taken off, and only the off hand", function()
+        local game = setupGame({ class = "WARRIOR", spells = { "Shield Slam" }, offHand = "weapon", buffs = magicBuffs })
+        game.offHand = "shield"
+        game.onEvent("PLAYER_EQUIPMENT_CHANGED", 16) -- the main hand: not looked at
+        assert.same({}, game.shown)
+
+        game.onEvent("PLAYER_EQUIPMENT_CHANGED", 17)
+        assert.same({ [1] = true, [2] = true }, game.shown)
+
+        game.offHand = nil
+        game.onEvent("PLAYER_EQUIPMENT_CHANGED", 17)
+        assert.same({}, game.shown)
+    end)
+
+    it("counts an off hand item the game has not loaded yet as a shield", function()
+        local game = setupGame({ class = "WARRIOR", spells = { "Shield Slam" }, offHand = "uncached", buffs = magicBuffs })
+        assert.same({ [1] = true, [2] = true }, game.shown)
+    end)
+
+    it("only a warrior watches the off hand", function()
+        local game = setupGame({ class = "PRIEST", spells = { "Dispel Magic" }, buffs = magicBuffs })
+        assert.is_nil(game.events.PLAYER_EQUIPMENT_CHANGED)
         assert.same({ [1] = true, [2] = true }, game.shown)
     end)
 
