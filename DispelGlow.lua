@@ -8,7 +8,7 @@ spell that can remove them:
   Shaman   Purge
   Priest   Dispel Magic, Mass Dispel
   Hunter   Tranquilizing Shot
-  Warrior  Shield Slam
+  Warrior  Shield Slam, while a shield is equipped
   Warlock  Devour Magic, while the Felhunter is out
 
 A mage's Spellsteal already has this glow in the game, on exactly the buffs
@@ -43,6 +43,9 @@ local PET_SPELLS = {
 }
 -- The game already draws this class's glow itself.
 local NATIVE = { MAGE = "Spellsteal" }
+-- Shield Slam cannot be cast without a shield in the off hand.
+local NEEDS_SHIELD = { WARRIOR = true }
+local OFF_HAND = INVSLOT_OFFHAND or 17
 
 local BOOK_PLAYER = BOOKTYPE_SPELL or "spell"
 local BOOK_PET = BOOKTYPE_PET or "pet"
@@ -54,6 +57,7 @@ local UnitBuff, UnitCanAttack, _G = UnitBuff, UnitCanAttack, _G
 
 local wanted -- localized names of the spells this class uses
 local fromPet -- true when they are in the pet's book (warlock)
+local needsShield -- true for a warrior
 local glows = {} -- glows[frame][index]: the frame's glow textures, found once
 
 --- The first wanted name found in a spell book range, or nil.
@@ -84,6 +88,18 @@ local function findSpell()
     return nil
 end
 
+--- Whether the off hand holds a shield. The item's slot type does not depend
+--- on the client language. If the game has not loaded the item's data yet,
+--- it counts as a shield, so the glow is not lost by mistake.
+local function hasShield()
+    local link = GetInventoryItemLink("player", OFF_HAND)
+    if not link then
+        return false
+    end
+    local equipLoc = select(9, GetItemInfo(link))
+    return equipLoc == nil or equipLoc == "INVTYPE_SHIELD"
+end
+
 --- The glow texture of one buff button, looked up only the first time.
 local function glowOf(frame, index)
     local list = glows[frame]
@@ -103,7 +119,7 @@ end
 --- shows the glow on every Magic buff of an enemy. Blizzard hides the glows
 --- again on its next redraw.
 function ns.UpdateFrame(frame)
-    local unit = ns.spell and frame.unit
+    local unit = ns.active and frame.unit
     if not unit or not UnitCanAttack("player", unit) then
         return
     end
@@ -121,12 +137,14 @@ function ns.UpdateFrame(frame)
     end
 end
 
---- Looks for the spell again and, only if the answer changed, redraws the
---- frames that are on screen (a warlock's pet bar updates often).
+--- Looks for the spell (and, for a warrior, the shield) again and, only if
+--- the glow turns on or off, redraws the frames that are on screen (a
+--- warlock's pet bar updates often).
 function ns.Refresh()
-    local before = ns.spell
+    local before = ns.active
     ns.spell = findSpell()
-    if ns.spell == before then
+    ns.active = ns.spell ~= nil and (not needsShield or hasShield())
+    if ns.active == before then
         return
     end
     if TargetFrame:IsShown() then
@@ -140,12 +158,16 @@ end
 local events = CreateFrame("Frame")
 ns.events = events
 
-events:SetScript("OnEvent", function(self, event, unit)
+events:SetScript("OnEvent", function(self, event, arg1)
     if event == "PLAYER_LOGIN" then
         self:UnregisterEvent(event)
         ns.Start(select(2, UnitClass("player")))
-    elseif event == "UNIT_PET" and unit ~= "player" then
+    elseif event == "UNIT_PET" and arg1 ~= "player" then
         return
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+        if arg1 == OFF_HAND then
+            ns.Refresh()
+        end
     elseif event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
         -- A respec or a dual spec swap can take a spell away or give it back:
         -- look now, and again once the game has rebuilt the spell book.
@@ -169,6 +191,8 @@ function ns.Start(class)
         return -- nothing to do for this class: no hook, no events
     end
     fromPet = PET_SPELLS[class] ~= nil
+    needsShield = NEEDS_SHIELD[class] == true
+    ns.active = false
     wanted = {}
     for i = 1, #ids do
         wanted[#wanted + 1] = GetSpellInfo(ids[i])
@@ -185,6 +209,9 @@ function ns.Start(class)
         events:RegisterEvent("PLAYER_TALENT_UPDATE") -- talents changed
         events:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED") -- dual spec swap
     end
+    if needsShield then
+        events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED") -- a shield put on or off
+    end
     ns.Refresh()
     if ns.spell and not fromPet then
         events:UnregisterEvent("SPELLS_CHANGED")
@@ -197,8 +224,10 @@ SlashCmdList.DISPELGLOW = function()
     local label = "|cff7aa5ffDispelGlow|r: "
     if NATIVE[ns.class] then
         print(label .. "nothing to add, " .. NATIVE[ns.class] .. " already has the game's own glow.")
-    elseif ns.spell then
+    elseif ns.active then
         print(label .. "on, with " .. ns.spell .. ".")
+    elseif ns.spell then
+        print(label .. "off until a shield is equipped: " .. ns.spell .. " needs one.")
     elseif wanted then
         print(label .. "off until the spell is learned (or, for a warlock, the Felhunter is out).")
     else
