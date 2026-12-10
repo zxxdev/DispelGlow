@@ -23,7 +23,7 @@ The glow appears only if your character has one of these spells:
 | Shaman | Purge |
 | Priest | Dispel Magic, Mass Dispel |
 | Hunter | Tranquilizing Shot |
-| Warrior | Shield Slam |
+| Warrior | Shield Slam, while a shield is equipped |
 | Warlock | Devour Magic, while the Felhunter is out |
 | Mage | Nothing to add: Spellsteal already has the game's own glow |
 
@@ -36,7 +36,7 @@ The glow appears only if your character has one of these spells:
 
 - Only the target and focus frames of the game's own interface. Party, arena and other unit frame addons are not covered.
 - It shows what *can* be removed, not what is worth removing.
-- It does not check range, cooldown, mana or rage, or (for Shield Slam) whether a shield is equipped.
+- It does not check range, cooldown, mana or rage.
 - Tranquilizing Shot also removes Enrage effects; only Magic buffs glow.
 
 ## Install
@@ -51,6 +51,7 @@ There is nothing to set up. Type `/dglow` (or `/dispelglow`) to see whether the 
 
 ```text
 DispelGlow: on, with Shield Slam.
+DispelGlow: off until a shield is equipped: Shield Slam needs one.
 DispelGlow: off until the spell is learned (or, for a warlock, the Felhunter is out).
 DispelGlow: off. This class has no spell that removes Magic from an enemy.
 DispelGlow: nothing to add, Spellsteal already has the game's own glow.
