@@ -3,8 +3,9 @@ std = "lua51"
 max_line_length = 120
 exclude_files = { ".luarocks", "lua_modules" }
 
--- What the addon defines for the game: only the slash command.
+-- What the addon defines for the game: the slash command and its per-character setting.
 globals = {
+    "DispelGlowCharDB",
     "SLASH_DISPELGLOW1",
     "SLASH_DISPELGLOW2",
     "SlashCmdList",

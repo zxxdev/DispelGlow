@@ -8,7 +8,8 @@ spell that can remove them:
   Shaman   Purge
   Priest   Dispel Magic, Mass Dispel
   Hunter   Tranquilizing Shot
-  Warrior  Shield Slam, while a shield is equipped
+  Warrior  Shield Slam (with /dglow shield on, only while a shield is
+           equipped)
   Warlock  Devour Magic, while the Felhunter is out
 
 A mage's Spellsteal already has this glow in the game, on exactly the buffs
@@ -22,9 +23,12 @@ Built to cost as little as possible in the game:
     until the talents change; a warlock only follows its pet.
   - Glow textures are looked up once and kept, so redrawing the buffs makes
     no new strings or tables.
-  - Nothing global except the slash command.
+  - Nothing global except the slash command and, once the shield setting is
+    used, that one setting, saved per character.
 
 /dispelglow (or /dglow) says whether it is on, and with which spell.
+/dglow shield on|off   for a warrior: glow only while a shield is equipped,
+                       or always (the default)
 ]]
 
 local _, ns = ...
@@ -43,8 +47,10 @@ local PET_SPELLS = {
 }
 -- The game already draws this class's glow itself.
 local NATIVE = { MAGE = "Spellsteal" }
--- Shield Slam cannot be cast without a shield in the off hand.
-local NEEDS_SHIELD = { WARRIOR = true }
+-- Shield Slam cannot be cast without a shield in the off hand. Some warriors
+-- want the glow anyway, to know what to purge once the shield is back on, so
+-- checking the shield is a setting, off by default.
+local SHIELD_SPELL = { WARRIOR = true }
 local OFF_HAND = INVSLOT_OFFHAND or 17
 
 local BOOK_PLAYER = BOOKTYPE_SPELL or "spell"
@@ -57,7 +63,7 @@ local UnitBuff, UnitCanAttack, _G = UnitBuff, UnitCanAttack, _G
 
 local wanted -- localized names of the spells this class uses
 local fromPet -- true when they are in the pet's book (warlock)
-local needsShield -- true for a warrior
+local shieldSpell -- true for a warrior
 local glows = {} -- glows[frame][index]: the frame's glow textures, found once
 
 --- The first wanted name found in a spell book range, or nil.
@@ -137,13 +143,28 @@ function ns.UpdateFrame(frame)
     end
 end
 
---- Looks for the spell (and, for a warrior, the shield) again and, only if
+--- Whether the glow waits for a shield: only for a warrior who asked for it.
+--- The setting is saved per character, and nothing is saved until it is used.
+function ns.ChecksShield()
+    return shieldSpell and DispelGlowCharDB ~= nil and DispelGlowCharDB.shieldCheck == true
+end
+
+--- Listens to equipment changes only while the shield is checked.
+local function watchShield()
+    if ns.ChecksShield() then
+        ns.events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    else
+        ns.events:UnregisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    end
+end
+
+--- Looks for the spell (and, if asked, the shield) again and, only if
 --- the glow turns on or off, redraws the frames that are on screen (a
 --- warlock's pet bar updates often).
 function ns.Refresh()
     local before = ns.active
     ns.spell = findSpell()
-    ns.active = ns.spell ~= nil and (not needsShield or hasShield())
+    ns.active = ns.spell ~= nil and (not ns.ChecksShield() or hasShield())
     if ns.active == before then
         return
     end
@@ -191,7 +212,7 @@ function ns.Start(class)
         return -- nothing to do for this class: no hook, no events
     end
     fromPet = PET_SPELLS[class] ~= nil
-    needsShield = NEEDS_SHIELD[class] == true
+    shieldSpell = SHIELD_SPELL[class] == true
     ns.active = false
     wanted = {}
     for i = 1, #ids do
@@ -209,9 +230,7 @@ function ns.Start(class)
         events:RegisterEvent("PLAYER_TALENT_UPDATE") -- talents changed
         events:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED") -- dual spec swap
     end
-    if needsShield then
-        events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED") -- a shield put on or off
-    end
+    watchShield() -- a shield put on or off
     ns.Refresh()
     if ns.spell and not fromPet then
         events:UnregisterEvent("SPELLS_CHANGED")
@@ -220,8 +239,24 @@ end
 
 SLASH_DISPELGLOW1 = "/dispelglow"
 SLASH_DISPELGLOW2 = "/dglow"
-SlashCmdList.DISPELGLOW = function()
+SlashCmdList.DISPELGLOW = function(input)
     local label = "|cff7aa5ffDispelGlow|r: "
+    local command, value = (input or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if command == "shield" then
+        if value == "on" or value == "off" then
+            DispelGlowCharDB = DispelGlowCharDB or {}
+            DispelGlowCharDB.shieldCheck = value == "on"
+            if shieldSpell then
+                watchShield()
+                ns.Refresh()
+            end
+        end
+        local checked = DispelGlowCharDB ~= nil and DispelGlowCharDB.shieldCheck == true
+        print(label .. (checked and "Shield Slam glows only while a shield is equipped."
+            or "Shield Slam glows with or without a shield.")
+            .. " /dglow shield on|off changes it, for this character.")
+        return
+    end
     if NATIVE[ns.class] then
         print(label .. "nothing to add, " .. NATIVE[ns.class] .. " already has the game's own glow.")
     elseif ns.active then
