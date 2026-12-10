@@ -43,6 +43,8 @@ local function setupGame(options)
         return "Item", link, 3, 80, 80, "Armor", "Shields", 1, equipLoc
     end
     _G.SlashCmdList = {}
+    -- The per-character setting, as the game loads it before login.
+    _G.DispelGlowCharDB = options.saved
     _G.GetSpellBookItemName = nil
     _G.print = function(text)
         table.insert(game.printed, text)
@@ -190,35 +192,58 @@ describe("which characters can remove Magic", function()
         assert.same({ PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true }, game.events)
     end)
 
-    it("a warrior with Shield Slam and a shield can", function()
+    it("a warrior with Shield Slam can, with or without a shield, by default", function()
         local game = setupGame({
             class = "WARRIOR",
             spells = { "Heroic Strike", "Shield Slam" },
-            offHand = "shield",
+            offHand = "weapon",
             buffs = magicBuffs,
         })
         assert.equal("Shield Slam", game.ns.spell)
         assert.same({ [1] = true, [2] = true }, game.shown)
-        assert.is_true(game.events.PLAYER_EQUIPMENT_CHANGED)
+        assert.is_nil(game.events.PLAYER_EQUIPMENT_CHANGED) -- the shield is not checked
+        assert.is_nil(_G.DispelGlowCharDB) -- nothing saved until the setting is used
     end)
 
-    it("a warrior with Shield Slam but no shield waits for one", function()
+    it("with /dglow shield on, a warrior with no shield waits for one", function()
         for _, offHand in ipairs({ "weapon", false }) do
             local game = setupGame({
                 class = "WARRIOR",
                 spells = { "Shield Slam" },
                 offHand = offHand or nil,
                 buffs = magicBuffs,
+                saved = { shieldCheck = true },
             })
             assert.equal("Shield Slam", game.ns.spell)
             assert.same({}, game.shown)
+            assert.is_true(game.events.PLAYER_EQUIPMENT_CHANGED)
             _G.SlashCmdList.DISPELGLOW()
             assert.matches("until a shield is equipped", game.printed[1], 1, true)
         end
     end)
 
-    it("follows a shield put on or taken off, and only the off hand", function()
+    it("/dglow shield on and off change it at once, saved for this character", function()
         local game = setupGame({ class = "WARRIOR", spells = { "Shield Slam" }, offHand = "weapon", buffs = magicBuffs })
+        _G.SlashCmdList.DISPELGLOW(" Shield ON ")
+        assert.same({ shieldCheck = true }, _G.DispelGlowCharDB)
+        assert.same({}, game.shown)
+        assert.is_true(game.events.PLAYER_EQUIPMENT_CHANGED)
+        assert.matches("only while a shield is equipped", game.printed[1], 1, true)
+
+        _G.SlashCmdList.DISPELGLOW("shield off")
+        assert.same({ shieldCheck = false }, _G.DispelGlowCharDB)
+        assert.same({ [1] = true, [2] = true }, game.shown)
+        assert.is_nil(game.events.PLAYER_EQUIPMENT_CHANGED)
+    end)
+
+    it("follows a shield put on or taken off, and only the off hand", function()
+        local game = setupGame({
+            class = "WARRIOR",
+            spells = { "Shield Slam" },
+            offHand = "weapon",
+            buffs = magicBuffs,
+            saved = { shieldCheck = true },
+        })
         game.offHand = "shield"
         game.onEvent("PLAYER_EQUIPMENT_CHANGED", 16) -- the main hand: not looked at
         assert.same({}, game.shown)
@@ -232,12 +257,23 @@ describe("which characters can remove Magic", function()
     end)
 
     it("counts an off hand item the game has not loaded yet as a shield", function()
-        local game = setupGame({ class = "WARRIOR", spells = { "Shield Slam" }, offHand = "uncached", buffs = magicBuffs })
+        local game = setupGame({
+            class = "WARRIOR",
+            spells = { "Shield Slam" },
+            offHand = "uncached",
+            buffs = magicBuffs,
+            saved = { shieldCheck = true },
+        })
         assert.same({ [1] = true, [2] = true }, game.shown)
     end)
 
-    it("only a warrior watches the off hand", function()
-        local game = setupGame({ class = "PRIEST", spells = { "Dispel Magic" }, buffs = magicBuffs })
+    it("only a warrior watches the off hand, even with the setting on", function()
+        local game = setupGame({
+            class = "PRIEST",
+            spells = { "Dispel Magic" },
+            buffs = magicBuffs,
+            saved = { shieldCheck = true },
+        })
         assert.is_nil(game.events.PLAYER_EQUIPMENT_CHANGED)
         assert.same({ [1] = true, [2] = true }, game.shown)
     end)
