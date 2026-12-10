@@ -23,7 +23,7 @@ The glow appears only if your character has one of these spells:
 | Shaman | Purge |
 | Priest | Dispel Magic, Mass Dispel |
 | Hunter | Tranquilizing Shot |
-| Warrior | Shield Slam, while a shield is equipped |
+| Warrior | Shield Slam (see the shield setting below) |
 | Warlock | Devour Magic, while the Felhunter is out |
 | Mage | Nothing to add: Spellsteal already has the game's own glow |
 
@@ -57,12 +57,14 @@ DispelGlow: off. This class has no spell that removes Magic from an enemy.
 DispelGlow: nothing to add, Spellsteal already has the game's own glow.
 ```
 
+A warrior sees the glow with or without a shield, so the buffs to take off are known before the shield is back on. To see it only while a shield is equipped, as Shield Slam needs one, type `/dglow shield on`; `/dglow shield off` goes back. The setting is saved for each character and only matters to a warrior.
+
 ## How it works
 
 - **No game function is replaced.** The addon runs after Blizzard's `TargetFrame_UpdateAuras` (with `hooksecurefunc`) and shows the glow texture that the frame already has for each buff. Blizzard hides it again on its next redraw, so nothing is left behind.
 - **The spell is found by name in the spell book.** The names come from the spell IDs of the first rank (`GetSpellInfo`), so every rank and every language matches. For a warlock it looks in the pet's spell book, and follows the pet when it is summoned or dismissed.
-- **Light on the game.** A class that cannot remove Magic hooks nothing and listens to nothing. The others stop looking once the spell is found, until the talents change. Each glow texture is looked up once and kept, so redrawing the buffs creates no new strings or tables. Nothing global except the slash command.
-- **Privacy.** It saves nothing (no saved variables) and reads only the spell book, the pet's spell book and the buffs of your target and focus.
+- **Light on the game.** A class that cannot remove Magic hooks nothing and listens to nothing. The others stop looking once the spell is found, until the talents change. Each glow texture is looked up once and kept, so redrawing the buffs creates no new strings or tables. Nothing global except the slash command and the shield setting.
+- **Privacy.** It saves nothing until `/dglow shield` is used, and then only that setting, for that character. It reads only the spell book, the pet's spell book and the buffs of your target and focus.
 
 ## Development
 

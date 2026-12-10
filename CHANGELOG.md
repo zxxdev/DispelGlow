@@ -1,10 +1,13 @@
 # Changelog
 
-## 1.0.1
+## 1.1.0
+
+### Added
+
+- `/dglow shield on`: a warrior sees the glow only while a shield is equipped in the off hand, as Shield Slam cannot be cast without one, and `/dglow` says when the shield is missing. Off by default: the glow shows with or without a shield, as before. Saved for each character.
 
 ### Changed
 
-- A warrior sees the glow only while a shield is equipped in the off hand: Shield Slam cannot be cast without one. `/dglow` says so when the shield is missing.
 - Listed in a "Zxx" group by addon managers that read `## X-Part-Of` from the .toc, such as ACP. The folder and the saved settings keep their names.
 
 ## 1.0.0 (2026-11-21)
