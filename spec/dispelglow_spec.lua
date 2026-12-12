@@ -236,6 +236,24 @@ describe("which characters can remove Magic", function()
         assert.is_nil(game.events.PLAYER_EQUIPMENT_CHANGED)
     end)
 
+    it("a saved setting of the wrong type is ignored, and /dglow shield replaces it", function()
+        for _, bad in ipairs({ 5, true, "x" }) do
+            local game = setupGame({
+                class = "WARRIOR",
+                spells = { "Shield Slam" },
+                offHand = "weapon",
+                buffs = magicBuffs,
+                saved = bad,
+            })
+            assert.same({ [1] = true, [2] = true }, game.shown) -- as if nothing was saved
+            _G.SlashCmdList.DISPELGLOW("shield")
+            assert.matches("with or without a shield", game.printed[1], 1, true)
+            _G.SlashCmdList.DISPELGLOW("shield on")
+            assert.same({ shieldCheck = true }, _G.DispelGlowCharDB)
+            assert.same({}, game.shown)
+        end
+    end)
+
     it("follows a shield put on or taken off, and only the off hand", function()
         local game = setupGame({
             class = "WARRIOR",

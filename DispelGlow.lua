@@ -146,7 +146,7 @@ end
 --- Whether the glow waits for a shield: only for a warrior who asked for it.
 --- The setting is saved per character, and nothing is saved until it is used.
 function ns.ChecksShield()
-    return shieldSpell and DispelGlowCharDB ~= nil and DispelGlowCharDB.shieldCheck == true
+    return shieldSpell and type(DispelGlowCharDB) == "table" and DispelGlowCharDB.shieldCheck == true
 end
 
 --- Listens to equipment changes only while the shield is checked.
@@ -244,14 +244,14 @@ SlashCmdList.DISPELGLOW = function(input)
     local command, value = (input or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
     if command == "shield" then
         if value == "on" or value == "off" then
-            DispelGlowCharDB = DispelGlowCharDB or {}
+            if type(DispelGlowCharDB) ~= "table" then DispelGlowCharDB = {} end
             DispelGlowCharDB.shieldCheck = value == "on"
             if shieldSpell then
                 watchShield()
                 ns.Refresh()
             end
         end
-        local checked = DispelGlowCharDB ~= nil and DispelGlowCharDB.shieldCheck == true
+        local checked = type(DispelGlowCharDB) == "table" and DispelGlowCharDB.shieldCheck == true
         print(label .. (checked and "Shield Slam glows only while a shield is equipped."
             or "Shield Slam glows with or without a shield.")
             .. " /dglow shield on|off changes it, for this character.")
