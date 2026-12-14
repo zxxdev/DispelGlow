@@ -1,18 +1,18 @@
 # DispelGlow
 
-[![CI](https://github.com/zxxdev/DispelGlow/actions/workflows/ci.yml/badge.svg)](https://github.com/zxxdev/DispelGlow/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+Makes the Magic buffs on your enemy target and focus glow when your character can purge or dispel them.
 
-Makes the Magic buffs on your enemy target and focus glow when you can purge or dispel them. For the **World of Warcraft 3.3.5a** client (Wrath of the Lich King).
+**For World of Warcraft 3.3.5a (Wrath of the Lich King, build 12340).** Not made for Retail or the Classic clients.
+
+[![Latest release](https://img.shields.io/github/v/release/zxxdev/DispelGlow)](https://github.com/zxxdev/DispelGlow/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 <p align="center">
   <img src="docs/images/target-frame-glow.png" width="340" alt="An enemy target frame in the game, with its health bar, resource bar and portrait. Below them, the buffs that are Magic effects have a bright yellow border around their icons; the other buffs have none.">
   <br><sub>Magic buffs your character can remove glow; the others do not.</sub>
 </p>
 
-## Why it exists
-
-In arenas and battlegrounds, purging the right buff at the right time wins fights, but the default target frame shows every buff the same way. A mage gets a glowing border on the buffs Spellsteal can take; the other classes that can remove Magic from an enemy get nothing. DispelGlow gives them the same border, using the texture Blizzard already draws for Spellsteal.
+In arenas and battlegrounds, purging the right buff at the right time wins fights, but the default target frame shows every buff the same way. A mage gets a glowing border on the buffs Spellsteal can take; the other classes that can remove Magic from an enemy get nothing. DispelGlow gives them the same border.
 
 ## What it does
 
@@ -30,20 +30,13 @@ The glow appears only if your character has one of these spells:
 - Only **enemies**: a friendly target or focus never glows.
 - Only **Magic** buffs: the ones these spells can remove.
 - A character too low to have the spell sees nothing until it is learned. After a respec or a dual spec swap, it looks again.
-- Spell names are read from the game, so it works with any client language.
-
-## Limitations
-
-- Only the target and focus frames of the game's own interface. Party, arena and other unit frame addons are not covered.
-- It shows what *can* be removed, not what is worth removing.
-- It does not check range, cooldown, mana or rage.
-- Tranquilizing Shot also removes Enrage effects; only Magic buffs glow.
+- Works with any client language.
 
 ## Install
 
-1. Download the zip (`DispelGlow-<version>.zip`) from the [latest release](https://github.com/zxxdev/DispelGlow/releases/latest).
-2. Unzip it into `World of Warcraft/Interface/AddOns/`. You get a `DispelGlow` folder.
-3. Start the game and check that **DispelGlow** is enabled in the AddOns list on the character screen.
+1. Download **DispelGlow-&lt;version&gt;.zip** from the [latest release](https://github.com/zxxdev/DispelGlow/releases/latest) (not the "Source code" files).
+2. Unzip it into the `Interface\AddOns` folder inside your WoW folder. You should now have `Interface\AddOns\DispelGlow`.
+3. Restart the game. When you update, `/reload` is enough.
 
 ## Usage
 
@@ -59,40 +52,16 @@ DispelGlow: nothing to add, Spellsteal already has the game's own glow.
 
 A warrior sees the glow with or without a shield, so the buffs to take off are known before the shield is back on. To see it only while a shield is equipped, as Shield Slam needs one, type `/dglow shield on`; `/dglow shield off` goes back. The setting is saved for each character and only matters to a warrior.
 
-## How it works
+## Good to know
 
-- **No game function is replaced.** The addon runs after Blizzard's `TargetFrame_UpdateAuras` (with `hooksecurefunc`) and shows the glow texture that the frame already has for each buff. Blizzard hides it again on its next redraw, so nothing is left behind.
-- **The spell is found by name in the spell book.** The names come from the spell IDs of the first rank (`GetSpellInfo`), so every rank and every language matches. For a warlock it looks in the pet's spell book, and follows the pet when it is summoned or dismissed.
-- **Light on the game.** A class that cannot remove Magic hooks nothing and listens to nothing. The others stop looking once the spell is found, until the talents change. Each glow texture is looked up once and kept, so redrawing the buffs creates no new strings or tables. Nothing global except the slash command and the shield setting.
-- **Privacy.** It saves nothing until `/dglow shield` is used, and then only that setting, for that character. It reads only the spell book, the pet's spell book and the buffs of your target and focus.
+- Only the target and focus frames of the game's own interface. Party, arena and other unit frame addons are not covered.
+- It shows what *can* be removed, not what is worth removing.
+- It does not check range, cooldown, mana or rage.
+- Tranquilizing Shot also removes Enrage effects; only Magic buffs glow.
 
-## Development
+## Problems?
 
-You need Lua 5.1, [busted](https://lunarmodules.github.io/busted/) and [luacheck](https://github.com/lunarmodules/luacheck). From the repository root:
-
-```sh
-luacheck .   # lint
-busted       # tests
-```
-
-Files:
-
-```text
-DispelGlow.toc          what the game loads
-DispelGlow.lua          the whole addon
-spec/                   tests
-.luacheckrc             lint settings and the game API the addon uses
-```
-
-### Quality
-
-- **Tests** (busted): the game is played by plain Lua tables in [`spec/dispelglow_spec.lua`](spec/dispelglow_spec.lua). They cover each class, the warlock's pet, enemies against friends, Magic against other buffs, respecs, and that classes without a spell hook nothing.
-- **Lint** (luacheck): with the list of game functions the addon reads, so a misspelt or accidental global fails the build.
-- Both run in [CI](.github/workflows/ci.yml) on every pull request. They test the addon's logic against a fake game, not the game itself; it has been checked in the game with a warrior.
-
-## History
-
-DispelGlow started as a small personal addon called `a`. The [first commit](https://github.com/zxxdev/DispelGlow/commit/e09eff7) is that version, exactly as it ran in the game folder. Version 1.0.0 is the cleaned-up version for publishing: see the [changelog](CHANGELOG.md).
+Found a bug? Tell us in the [issues](https://github.com/zxxdev/DispelGlow/issues).
 
 ## License
 
