@@ -1,3 +1,5 @@
+**English** · [Español](README.es.md)
+
 # DispelGlow
 
 Makes the Magic buffs on your enemy target and focus glow when your character can purge or dispel them.
